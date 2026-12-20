@@ -102,9 +102,10 @@ select{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1.5p
 
   <h2 style="font-size:17px;margin:14px 0 0">Puntos y lados</h2>
   <table>
-    <thead><tr><th>#</th><th>Coordenadas</th><th>Lado</th><th>GPS</th><th>Cinta (m)</th><th></th></tr></thead>
+    <thead><tr><th>#</th><th>Coordenadas</th><th>Lado</th><th>GPS aprox.</th><th>Cinta (m)</th><th></th></tr></thead>
     <tbody id="pts"></tbody>
   </table>
+  <div class="sm">La columna GPS es solo una referencia: con el GPS de un teléfono, un lado de pocos metros puede salir varios metros de más o de menos. En cuanto escribes la medida de la <b>Cinta</b>, la app usa esa y no la del GPS.</div>
 
   <div class="box">
     <h2>Medidas con cinta métrica (para área exacta)</h2>
@@ -125,7 +126,7 @@ select{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1.5p
   <div class="row" style="margin-top:8px">
     <button class="sec" id="newlot">Nuevo terreno</button>
     <label class="lab" for="secs" style="flex:1 1 auto;text-align:right">Tiempo por punto</label>
-    <select id="secs"><option value="10">10 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="60">60 s</option></select>
+    <select id="secs"><option value="10">10 s</option><option value="20">20 s</option><option value="30" selected>30 s</option><option value="60">60 s</option></select>
   </div>
 
   <details>
@@ -268,7 +269,8 @@ function renderResults(){
   labelLayer.clearLayers();
   r.sides.forEach((d,i)=>{
     const a=pts[i],b=pts[(i+1)%n], tv=num(pts[i].tape);
-    $('g'+i)&&($('g'+i).textContent=f(d,2)+' m');
+    const g=$('g'+i), ea=((pts[i].acc||0)+(pts[(i+1)%n].acc||0));
+    if(g) g.innerHTML=tv!=null?`<s class="sm">≈${f(d,1)} m</s>`:`≈${f(d,1)} m`+(ea&&d<3*ea?'<div class="sm acc-bad">corto para GPS: usa cinta</div>':'');
     labelLayer.addLayer(L.marker([(a.lat+b.lat)/2,(a.lng+b.lng)/2],{interactive:false,icon:L.divIcon({className:'',html:`<span class="seg">${tv!=null?f(tv,2)+' m ✓':'≈'+f(d,1)+' m'}</span>`,iconSize:null,iconAnchor:[24,10]})}));
   });
   const A=ok?t.area:r.area, Pm=ok?t.per:r.per;
@@ -383,9 +385,12 @@ function markHere(){
     if(!reads.length&&last&&Date.now()-last.t<60000) reads.push(last);
     if(!reads.length){$('msg').textContent='No se marcó: el GPS no envió ninguna posición. Mira el aviso de arriba para resolverlo, o usa "Marcar tocando el mapa".';if($('diag').style.display!=='block')diag('El GPS todavía no tiene señal','Sal a cielo abierto, espera a que arriba a la derecha aparezca la precisión (±… m) y vuelve a tocar "Marcar punto aquí".');startGps(true);return}
     const best=Math.min(...reads.map(r=>r.acc));
-    const use=reads.filter(r=>r.acc<=Math.max(best*1.5,best+2));
-    let W=0,la=0,lo=0; use.forEach(r=>{const w=1/(r.acc*r.acc);W+=w;la+=r.lat*w;lo+=r.lng*w});
-    const p={lat:la/W,lng:lo/W,acc:use.reduce((s,r)=>s+r.acc,0)/use.length,n:use.length,t:Date.now()};
+    const use=reads.filter(r=>r.acc<=Math.max(best*1.3,best+1));
+    const med=a=>{a=[...a].sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
+    let la,lo;
+    if(use.length>=5){la=med(use.map(r=>r.lat));lo=med(use.map(r=>r.lng))} // mediana: ignora saltos del GPS
+    else{let W=0;la=0;lo=0;use.forEach(r=>{const w=1/(r.acc*r.acc);W+=w;la+=r.lat*w;lo+=r.lng*w});la/=W;lo/=W}
+    const p={lat:la,lng:lo,acc:use.reduce((s,r)=>s+r.acc,0)/use.length,n:use.length,t:Date.now()};
     addPoint(p); clearTimeout(geoT); geoT=setTimeout(lookup,800);
     if(navigator.vibrate) navigator.vibrate(120);
     $('msg').textContent=`Punto ${pts.length} marcado con ${use.length} lecturas (±${f(p.acc,1)} m).`+(p.acc>10?' La precisión es baja: considera repetirlo.':' Camina al siguiente.');
@@ -444,8 +449,8 @@ $('newlot').onclick=()=>ask('¿Empezar un terreno nuevo? Se borrarán todos los 
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());$('msg').textContent='Datos copiados. Pégalos en WhatsApp, notas o correo.'}catch(e){$('msg').textContent='No se pudo copiar.'}};
 $('share').onclick=async()=>{const t=summary();if(navigator.share){try{await navigator.share({title:'Medición de terreno',text:t})}catch(e){}}else{try{await navigator.clipboard.writeText(t);$('msg').textContent='Tu navegador no permite compartir; copié los datos.'}catch(e){}}};
 $('kml').onclick=()=>{if(pts.length<3){$('msg').textContent='Necesitas al menos 3 puntos.';return}const b=new Blob([kml()],{type:'application/vnd.google-earth.kml+xml'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='terreno.kml';document.body.appendChild(a);a.click();a.remove();$('msg').textContent='KML descargado: ábrelo en Google Earth.'};
-try{const s=localStorage.getItem(KEY+'-secs');if(s)$('secs').value=s}catch(e){}
-$('secs').onchange=()=>{try{localStorage.setItem(KEY+'-secs',$('secs').value)}catch(e){}};
+try{const s=localStorage.getItem(KEY+'-secs2');if(s)$('secs').value=s}catch(e){}
+$('secs').onchange=()=>{try{localStorage.setItem(KEY+'-secs2',$('secs').value)}catch(e){}};
 
 // Mantener la pantalla encendida mientras se mide
 let lock=null;async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch(e){}}
