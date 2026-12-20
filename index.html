@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Medidor de terreno</title>
+<meta name="theme-color" content="#14231a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#14231a;--panel:#f4f1e8;--ink:#14231a;--mut:#5b6a5f;--acc:#ff6b2c;--line:#d9d3c2;--ok:#1f8a4c;--warn:#c98a00;--bad:#c62f2f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;color:#fff}
+header h1{font-size:19px;margin:0;flex:1;font-weight:600}
+#gps{font-size:13px;padding:5px 10px;border-radius:99px;background:#ffffff1f;white-space:nowrap}
+#gps i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#888;margin-right:6px}
+#map{flex:1 1 50%;min-height:200px;background:#0d1611}
+#panel{flex:0 0 auto;max-height:52%;overflow-y:auto;background:var(--panel);border-radius:18px 18px 0 0;margin-top:-16px;position:relative;z-index:500;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:600 16px Inter,sans-serif;min-height:46px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45}
+#mark{flex:1 1 220px;background:var(--acc);border-color:var(--acc);color:#fff;font-size:18px;min-height:58px}
+#mark.busy{background:#a9461c;border-color:#a9461c}
+.sec{flex:1 1 0;font-size:14px;padding:0 10px}
+.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+#prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:10px 0 0;display:none}
+#prog div{height:100%;width:0;background:var(--acc);transition:width .2s linear}
+#msg{font-size:14px;color:var(--mut);margin:8px 0 0;min-height:20px}
+.res{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:4px 16px;margin:14px 0 6px;align-items:end}
+.big{font-size:42px;line-height:1.05;font-weight:700;letter-spacing:-.5px}
+.big small{font-size:20px;font-weight:600}
+.lab{font-size:13px;color:var(--mut)}
+.mid{font-size:20px;font-weight:600;font-family:"Inter Tight",sans-serif}
+.units{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:6px 0 10px;color:var(--mut)}
+.units b{color:var(--ink)}
+.loc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+.loc a{color:#b04a17;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--mut);font-weight:500}
+td button{min-height:36px;padding:0 10px;font-size:13px}
+.n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;font-size:12px}
+.acc-ok{color:var(--ok);font-weight:600}.acc-mid{color:var(--warn);font-weight:600}.acc-bad{color:var(--bad);font-weight:600}
+#diag{display:none;background:#fff1ec;border:1.5px solid var(--acc);border-radius:12px;padding:12px;margin:0 0 12px;font-size:15px}#diagt{display:block;font-size:16px;margin-bottom:4px}#diag ol{margin:6px 0 10px;padding-left:20px}#diag button{background:var(--acc);border-color:var(--acc);color:#fff;width:100%}
+details{margin-top:12px;font-size:14px;color:var(--mut)}
+summary{cursor:pointer;font-weight:600;color:var(--ink);padding:6px 0}
+.pin{width:28px;height:28px;border-radius:50%;background:var(--acc);border:3px solid #fff;color:#fff;font:700 12px Inter,sans-serif;display:grid;place-items:center;box-shadow:0 2px 6px #0007}
+.me{width:18px;height:18px;border-radius:50%;background:#2b8cff;border:3px solid #fff;box-shadow:0 0 0 6px #2b8cff40}
+.seg{background:#fff;color:var(--ink);font:600 12px Inter,sans-serif;padding:2px 6px;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px #0005;border:0}
+.leaflet-div-icon{background:none;border:0}
+#dlg{position:fixed;inset:0;background:#0008;z-index:2000;display:none;align-items:center;justify-content:center;padding:20px}
+#dlg>div{background:var(--panel);border-radius:16px;padding:18px;max-width:380px;width:100%}
+#dlg p{margin:0 0 14px}
+select{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1.5px solid var(--line);padding:0 10px;background:#fff;color:var(--ink)}
+@media(min-width:900px){body{flex-direction:row;flex-wrap:wrap}header{width:100%}#map{flex:1 1 auto;height:calc(100% - 52px)}#panel{flex:0 0 420px;max-height:none;height:calc(100% - 52px);margin:0;border-radius:0}}
+@media(prefers-reduced-motion:reduce){#prog div{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Medidor de terreno</h1>
+  <span id="gps"><i></i>GPS: buscando…</span>
+</header>
+<div id="map"></div>
+<section id="panel">
+  <div id="diag" role="alert"><b id="diagt"></b><div id="diagb"></div><button id="retry">Activar / reintentar GPS</button></div>
+  <div class="row">
+    <button id="mark">Marcar punto aquí</button>
+  </div>
+  <div id="prog"><div></div></div>
+  <p id="msg">Párate en una esquina o división del terreno y toca el botón.</p>
+  <div class="row">
+    <button class="sec" id="undo">Deshacer</button>
+    <button class="sec" id="tap">Marcar tocando el mapa</button>
+    <button class="sec" id="fit">Ver terreno</button>
+  </div>
+
+  <div class="res">
+    <div><div class="lab">Área</div><div class="big" id="area">0 <small>m²</small></div></div>
+    <div><div class="lab">Perímetro</div><div class="mid" id="per">0 m</div></div>
+  </div>
+  <div class="units" id="units"></div>
+  <div class="lab" id="err"></div>
+
+  <div class="loc" id="loc">La ubicación del terreno aparece aquí cuando marques el primer punto.</div>
+
+  <h2 style="font-size:17px;margin:14px 0 0">Puntos y lados</h2>
+  <table>
+    <thead><tr><th>#</th><th>Latitud, longitud</th><th>Precisión</th><th>Lado al sig.</th><th></th></tr></thead>
+    <tbody id="pts"></tbody>
+  </table>
+
+  <div class="row" style="margin-top:8px">
+    <button class="sec" id="share">Compartir</button>
+    <button class="sec" id="copy">Copiar datos</button>
+    <button class="sec" id="kml">Descargar KML</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="sec" id="newlot">Nuevo terreno</button>
+    <label class="lab" for="secs" style="flex:1 1 auto;text-align:right">Tiempo por punto</label>
+    <select id="secs"><option value="5">5 s</option><option value="10" selected>10 s</option><option value="20">20 s</option><option value="30">30 s</option></select>
+  </div>
+
+  <details>
+    <summary>Consejos para medir mejor</summary>
+    <ul>
+      <li>Usa el teléfono a cielo abierto, lejos de paredes, techos y árboles grandes. Activa la "Ubicación precisa" del teléfono.</li>
+      <li>Antes de empezar espera 1–2 minutos con la app abierta hasta que la precisión baje a ±5 m o menos.</li>
+      <li>En cada esquina quédate quieto con el teléfono a la altura del pecho hasta que termine la barra. Con 20–30 s por punto el resultado es más estable.</li>
+      <li>Marca las esquinas en orden, caminando alrededor del terreno, sin saltar de un lado a otro.</li>
+      <li>Puedes arrastrar cualquier punto en el mapa satelital para corregirlo si ves que quedó desviado de una cerca o muro.</li>
+      <li>El GPS de un teléfono tiene un error típico de 3–5 m por punto. Sirve para saber cuánto mide aproximadamente y verificar lo que te dicen, pero para la escritura o el título usa a un agrimensor con equipo profesional.</li>
+    </ul>
+  </details>
+</section>
+
+<div id="dlg"><div><p id="dlgt"></p><div class="row"><button class="sec" id="dlgno">Cancelar</button><button class="sec on" id="dlgyes">Sí</button></div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='medidor-terreno-v1';
+let pts=[];            // {lat,lng,acc,n,t}
+let place='';          // dirección aproximada
+let last=null;         // última lectura GPS
+let tapMode=false, busy=false;
+
+/* ---------- mapa ---------- */
+const map=L.map('map',{zoomControl:true}).setView([18.48,-69.93],5);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imágenes © Esri'});
+const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'});
+sat.addTo(map);
+L.control.layers({'Satélite':sat,'Calles':osm},null,{position:'topright'}).addTo(map);
+const poly=L.polygon([],{color:'#ff6b2c',weight:3,fillColor:'#ff6b2c',fillOpacity:.22}).addTo(map);
+const markerLayer=L.layerGroup().addTo(map), labelLayer=L.layerGroup().addTo(map);
+const meIcon=L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]});
+let me=null, meCircle=null, centered=false;
+
+/* ---------- geometría ---------- */
+// Proyección local (tangente) usando radios del elipsoide WGS84: muy exacta para terrenos de hasta varios km.
+function project(list){
+  const a=6378137, e2=0.00669437999014;
+  const lat0=list.reduce((s,p)=>s+p.lat,0)/list.length, lng0=list.reduce((s,p)=>s+p.lng,0)/list.length;
+  const φ=lat0*Math.PI/180, s=Math.sin(φ);
+  const M=a*(1-e2)/Math.pow(1-e2*s*s,1.5), N=a/Math.sqrt(1-e2*s*s);
+  return list.map(p=>({x:(p.lng-lng0)*Math.PI/180*N*Math.cos(φ), y:(p.lat-lat0)*Math.PI/180*M}));
+}
+function calc(){
+  const n=pts.length, r={area:0,per:0,sides:[],err:0};
+  if(n<2) return r;
+  const q=project(pts);
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n; if(n===2&&i===1) break;
+    const d=Math.hypot(q[j].x-q[i].x,q[j].y-q[i].y); r.sides.push(d); r.per+=d;
+  }
+  if(n>=3){
+    let A=0; for(let i=0;i<n;i++){const j=(i+1)%n;A+=q[i].x*q[j].y-q[j].x*q[i].y}
+    r.area=Math.abs(A)/2;
+    // margen (1 sigma) por propagación de errores: σA = σ/2 · √Σ|p(i+1) − p(i−1)|², con σ por eje ≈ precisión/√2
+    let S=0; for(let i=0;i<n;i++){const a=q[(i+n-1)%n],b=q[(i+1)%n];S+=(b.x-a.x)**2+(b.y-a.y)**2}
+    const ma=pts.reduce((s,p)=>s+(p.acc||0),0)/n;
+    r.err=ma/Math.SQRT2/2*Math.sqrt(S);
+  }
+  return r;
+}
+
+/* ---------- formato ---------- */
+const f=(x,d=0)=>x.toLocaleString('es',{minimumFractionDigits:d,maximumFractionDigits:d});
+const accCls=a=>a<=5?'acc-ok':a<=10?'acc-mid':'acc-bad';
+function dms(v,pos,neg){const h=v>=0?pos:neg;v=Math.abs(v);const d=Math.floor(v),m=Math.floor((v-d)*60),s=((v-d)*60-m)*60;return `${d}°${m}'${s.toFixed(2)}" ${h}`}
+
+/* ---------- dibujar ---------- */
+function render(){
+  const r=calc();
+  poly.setLatLngs(pts.map(p=>[p.lat,p.lng]));
+  markerLayer.clearLayers(); labelLayer.clearLayers();
+  pts.forEach((p,i)=>{
+    const m=L.marker([p.lat,p.lng],{draggable:true,icon:L.divIcon({className:'',html:`<div class="pin">${i+1}</div>`,iconSize:[28,28],iconAnchor:[14,14]})});
+    m.on('dragend',e=>{const ll=e.target.getLatLng();p.lat=ll.lat;p.lng=ll.lng;p.moved=true;save();render()});
+    markerLayer.addLayer(m);
+  });
+  const n=pts.length;
+  r.sides.forEach((d,i)=>{
+    const a=pts[i],b=pts[(i+1)%n];
+    labelLayer.addLayer(L.marker([(a.lat+b.lat)/2,(a.lng+b.lng)/2],{interactive:false,icon:L.divIcon({className:'',html:`<span class="seg">${f(d,1)} m</span>`,iconSize:null,iconAnchor:[24,10]})}));
+  });
+  $('area').innerHTML=`${f(r.area,1)} <small>m²</small>`;
+  $('per').textContent=`${f(r.per,1)} m`;
+  $('units').innerHTML=n>=3?[
+    ['Hectáreas',f(r.area/10000,4)],
+    ['Tareas (628.86 m²)',f(r.area/628.86,2)],
+    ['Varas² (0.6987 m²)',f(r.area/0.69873,1)],
+    ['Pies²',f(r.area*10.7639,0)]
+  ].map(([k,v])=>`<span>${k}: <b>${v}</b></span>`).join(''):'<span>Marca al menos 3 puntos para calcular el área.</span>';
+  $('err').textContent=n>=3?`Margen aproximado por el GPS: ± ${f(r.err,0)} m² (${f(r.area?r.err/r.area*100:0,0)} %)`:'';
+  $('pts').innerHTML=pts.map((p,i)=>`<tr><td><span class="n">${i+1}</span></td><td>${p.lat.toFixed(7)}, ${p.lng.toFixed(7)}${p.moved?' <span class="lab">(ajustado)</span>':''}</td><td class="${accCls(p.acc)}">${p.acc?'±'+f(p.acc,1)+' m':'—'}</td><td>${r.sides[i]!=null?f(r.sides[i],2)+' m':''}</td><td><button data-del="${i}" aria-label="Borrar punto ${i+1}">Borrar</button></td></tr>`).join('');
+  renderLoc();
+}
+function centroid(){const n=pts.length;return {lat:pts.reduce((s,p)=>s+p.lat,0)/n,lng:pts.reduce((s,p)=>s+p.lng,0)/n}}
+function renderLoc(){
+  if(!pts.length){$('loc').textContent='La ubicación del terreno aparece aquí cuando marques el primer punto.';return}
+  const c=centroid();
+  const box=$('loc'); box.textContent='';
+  const add=(tag,txt,attrs={})=>{const e=document.createElement(tag);e.textContent=txt;Object.assign(e,attrs);box.appendChild(e);return e};
+  add('div','Centro del terreno').className='lab';
+  add('div',`${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`).style.fontWeight='600';
+  add('div',`${dms(c.lat,'N','S')}  ${dms(c.lng,'E','O')}`);
+  if(place) add('div',place).style.marginTop='4px';
+  const a=add('a','Abrir en Google Maps',{href:`https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`,target:'_blank',rel:'noopener'});
+  a.style.display='inline-block';a.style.marginTop='6px';
+}
+let geoT=0;
+async function lookup(){
+  if(!pts.length||!navigator.onLine) return;
+  const c=centroid();
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&accept-language=es&lat=${c.lat}&lon=${c.lng}`);
+    const j=await r.json(); place=j.display_name||''; save(); renderLoc();
+  }catch(e){}
+}
+
+/* ---------- guardar ---------- */
+function save(){try{localStorage.setItem(KEY,JSON.stringify({pts,place}))}catch(e){}}
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){pts=d.pts||[];place=d.place||''}}catch(e){}
+
+/* ---------- GPS ---------- */
+function setGps(acc){
+  const g=$('gps');
+  if(acc==null){g.innerHTML='<i></i>GPS: sin señal';return}
+  const c=acc<=5?'#3ddc84':acc<=10?'#ffc23d':'#ff5a5a';
+  g.innerHTML=`<i style="background:${c}"></i>GPS ±${f(acc,1)} m`;
+}
+function onPos(p){
+  last={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};
+  setGps(last.acc); fails=0; if($('diag').style.display==='block') diag('');
+  const ll=[last.lat,last.lng];
+  if(!me){me=L.marker(ll,{icon:meIcon,interactive:false,zIndexOffset:1000}).addTo(map);meCircle=L.circle(ll,{radius:last.acc,color:'#2b8cff',weight:1,fillOpacity:.1,interactive:false}).addTo(map)}
+  else{me.setLatLng(ll);meCircle.setLatLng(ll).setRadius(last.acc)}
+  if(!centered&&!pts.length){map.setView(ll,19);centered=true}
+  sampler&&sampler(last);
+}
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+function diag(title,html){$('diagt').textContent=title;$('diagb').innerHTML=html;$('diag').style.display=title?'block':'none'}
+const HELP_PERM=isIOS
+  ?'<ol><li>Abre <b>Ajustes → Privacidad y seguridad → Localización</b> y actívala.</li><li>Ahí mismo entra a <b>Safari</b> (o Chrome) y elige <b>"Al usar la app"</b> con <b>Ubicación exacta</b> activada.</li><li>Vuelve aquí, recarga la página y toca el botón de abajo.</li></ol>'
+  :'<ol><li>Toca el candado o el ícono de ajustes junto a la dirección de la página → <b>Permisos → Ubicación → Permitir</b>.</li><li>Revisa que la <b>Ubicación</b> del teléfono esté encendida (desliza el menú de arriba) y que Chrome tenga permiso en <b>Ajustes → Apps → Chrome → Permisos → Ubicación</b>.</li><li>Toca el botón de abajo.</li></ol>';
+let watchId=null, retryT=0, fails=0, sampler=null;
+function onErr(e){
+  setGps(null); fails++;
+  if(e.code===1){
+    diag(inFrame?'Esta vista no deja usar el GPS':'El navegador no le da la ubicación a esta página',
+      inFrame?'Estás viendo la app dentro de otra aplicación (por ejemplo una vista previa de Claude, WhatsApp o del administrador de archivos), y esas vistas bloquean el GPS. Abre el enlace <b>https://</b> de la app directamente en <b>Chrome</b> o <b>Safari</b>.':HELP_PERM);
+    return; // no reintentar solo: hace falta que el usuario dé permiso
+  }
+  if(e.code===2) diag('El teléfono no está dando la posición','<ol><li>Enciende la <b>Ubicación / GPS</b> del teléfono y, en Android, la <b>Precisión de ubicación de Google</b>.</li><li>Sal a cielo abierto y espera un minuto.</li></ol>Sigo intentando automáticamente…');
+  else if(fails>1) diag('El GPS está tardando en encontrar señal','Sal a cielo abierto, lejos de techos y paredes, y espera un minuto. Sigo intentando automáticamente…');
+  clearTimeout(retryT); retryT=setTimeout(()=>startGps(fails%2===0),3000); // alterna alta precisión / normal
+}
+function startGps(high=true){
+  if(!('geolocation' in navigator)){diag('Este navegador no tiene GPS','Abre la app en Chrome (Android) o Safari (iPhone).');return}
+  if(!window.isSecureContext){diag('Falta abrir la app desde una dirección https://','El GPS solo funciona si la página está publicada en internet con <b>https://</b>. Si abriste el archivo desde descargas, WhatsApp o el correo, el teléfono bloquea la ubicación. Abre el enlace https de la app.');return}
+  if(watchId!=null) navigator.geolocation.clearWatch(watchId);
+  $('gps').innerHTML='<i></i>GPS: buscando…';
+  navigator.geolocation.getCurrentPosition(onPos,()=>{},{enableHighAccuracy:false,maximumAge:60000,timeout:15000});
+  watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:high,maximumAge:0,timeout:30000});
+}
+startGps();
+$('retry').onclick=()=>{fails=0;startGps(true)};
+
+// Promedia todas las lecturas recibidas durante N segundos, dando más peso a las más precisas.
+function markHere(){
+  if(busy) return;
+  busy=true; const btn=$('mark'); btn.classList.add('busy'); btn.textContent='Quieto… midiendo';
+  const secs=+$('secs').value, reads=[], t0=Date.now(), bar=$('prog'); bar.style.display='block';
+  if(last&&Date.now()-last.t<3000) reads.push(last);
+  sampler=r=>reads.push(r);
+  // además del seguimiento continuo, pide posiciones activamente (algunos teléfonos envían pocas)
+  const ask1=()=>navigator.geolocation?.getCurrentPosition(p=>sampler&&sampler({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()}),()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:secs*1000});
+  ask1(); const poll=setInterval(ask1,2500);
+  const tick=setInterval(()=>{
+    const el=(Date.now()-t0)/1000; bar.firstChild.style.width=Math.min(100,el/secs*100)+'%';
+    $('msg').textContent=`Tomando lecturas: ${reads.length} · quedan ${Math.max(0,Math.ceil(secs-el))} s`;
+    if(el<secs) return;
+    clearInterval(tick); clearInterval(poll); sampler=null; busy=false;
+    btn.classList.remove('busy'); btn.textContent='Marcar punto aquí'; bar.style.display='none'; bar.firstChild.style.width='0';
+    if(!reads.length&&last&&Date.now()-last.t<60000) reads.push(last);
+    if(!reads.length){$('msg').textContent='No se marcó: el GPS no envió ninguna posición. Mira el aviso de arriba para resolverlo, o usa "Marcar tocando el mapa".';if($('diag').style.display!=='block')diag('El GPS todavía no tiene señal','Sal a cielo abierto, espera a que arriba a la derecha aparezca la precisión (±… m) y vuelve a tocar "Marcar punto aquí".');startGps(true);return}
+    const best=Math.min(...reads.map(r=>r.acc));
+    const use=reads.filter(r=>r.acc<=Math.max(best*1.5,best+2));
+    let W=0,la=0,lo=0; use.forEach(r=>{const w=1/(r.acc*r.acc);W+=w;la+=r.lat*w;lo+=r.lng*w});
+    const p={lat:la/W,lng:lo/W,acc:use.reduce((s,r)=>s+r.acc,0)/use.length,n:use.length,t:Date.now()};
+    pts.push(p); save(); render(); clearTimeout(geoT); geoT=setTimeout(lookup,800);
+    if(navigator.vibrate) navigator.vibrate(120);
+    $('msg').textContent=`Punto ${pts.length} marcado con ${use.length} lecturas (±${f(p.acc,1)} m).`+(p.acc>10?' La precisión es baja: considera repetirlo.':' Camina al siguiente.');
+  },250);
+}
+
+/* ---------- diálogo ---------- */
+function ask(text,fn){$('dlgt').textContent=text;$('dlg').style.display='flex';$('dlgyes').onclick=()=>{$('dlg').style.display='none';fn()};$('dlgno').onclick=()=>{$('dlg').style.display='none'}}
+
+/* ---------- exportar ---------- */
+function summary(){
+  const r=calc(), c=pts.length?centroid():null;
+  return [
+    'MEDICIÓN DE TERRENO',
+    `Fecha: ${new Date().toLocaleString('es')}`,
+    `Área: ${f(r.area,1)} m² (${f(r.area/10000,4)} ha · ${f(r.area/628.86,2)} tareas · ${f(r.area/0.69873,1)} varas²)`,
+    `Perímetro: ${f(r.per,1)} m`,
+    r.err?`Margen aprox. GPS: ± ${f(r.err,0)} m²`:'',
+    c?`Centro: ${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`:'',
+    place?`Lugar: ${place}`:'',
+    c?`Mapa: https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`:'',
+    '','Vértices (lat, lng, precisión, lado al siguiente):',
+    ...pts.map((p,i)=>`${i+1}. ${p.lat.toFixed(7)}, ${p.lng.toFixed(7)}  ±${f(p.acc||0,1)} m  ${r.sides[i]!=null?'→ '+f(r.sides[i],2)+' m':''}`)
+  ].filter(x=>x!=='').join('\n');
+}
+function kml(){
+  const cs=[...pts,pts[0]].map(p=>`${p.lng},${p.lat},0`).join(' ');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Terreno</name>`+
+  pts.map((p,i)=>`<Placemark><name>${i+1}</name><Point><coordinates>${p.lng},${p.lat},0</coordinates></Point></Placemark>`).join('')+
+  `<Placemark><name>Terreno ${f(calc().area,1)} m2</name><Style><PolyStyle><color>55002cff</color></PolyStyle><LineStyle><color>ff2c6bff</color><width>3</width></LineStyle></Style><Polygon><outerBoundaryIs><LinearRing><coordinates>${cs}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></Document></kml>`;
+}
+
+/* ---------- eventos ---------- */
+$('mark').onclick=markHere;
+$('undo').onclick=()=>{if(!pts.length)return;pts.pop();save();render();$('msg').textContent='Último punto borrado.'};
+$('tap').onclick=()=>{tapMode=!tapMode;$('tap').classList.toggle('on',tapMode);$('msg').textContent=tapMode?'Toca el mapa satelital para poner puntos (útil para estimar desde casa).':'Modo de tocar el mapa apagado.'};
+map.on('click',e=>{if(!tapMode)return;pts.push({lat:e.latlng.lat,lng:e.latlng.lng,acc:0,n:0,t:Date.now(),manual:true});save();render();clearTimeout(geoT);geoT=setTimeout(lookup,800)});
+$('fit').onclick=()=>{if(pts.length)map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])).pad(.3));else if(last)map.setView([last.lat,last.lng],19)};
+$('pts').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;ask(`¿Borrar el punto ${i+1}?`,()=>{pts.splice(i,1);save();render()})};
+$('newlot').onclick=()=>ask('¿Empezar un terreno nuevo? Se borrarán todos los puntos actuales.',()=>{pts=[];place='';save();render();$('msg').textContent='Listo. Párate en la primera esquina.'});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());$('msg').textContent='Datos copiados. Pégalos en WhatsApp, notas o correo.'}catch(e){$('msg').textContent='No se pudo copiar.'}};
+$('share').onclick=async()=>{const t=summary();if(navigator.share){try{await navigator.share({title:'Medición de terreno',text:t})}catch(e){}}else{try{await navigator.clipboard.writeText(t);$('msg').textContent='Tu navegador no permite compartir; copié los datos.'}catch(e){}}};
+$('kml').onclick=()=>{if(pts.length<3){$('msg').textContent='Necesitas al menos 3 puntos.';return}const b=new Blob([kml()],{type:'application/vnd.google-earth.kml+xml'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='terreno.kml';document.body.appendChild(a);a.click();a.remove();$('msg').textContent='KML descargado: ábrelo en Google Earth.'};
+try{const s=localStorage.getItem(KEY+'-secs');if(s)$('secs').value=s}catch(e){}
+$('secs').onchange=()=>{try{localStorage.setItem(KEY+'-secs',$('secs').value)}catch(e){}};
+
+// Mantener la pantalla encendida mientras se mide
+let lock=null;async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch(e){}}
+wake();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake()});
+
+render();
+if(pts.length) map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])).pad(.3)),centered=true;
+}
+</script>
+</body>
+</html>
