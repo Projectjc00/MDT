@@ -43,10 +43,20 @@ button:disabled{opacity:.45}
 table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
 th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}
 th{font-size:12px;color:var(--mut);font-weight:500}
-td button{min-height:36px;padding:0 10px;font-size:13px}
+td button{min-height:40px;min-width:40px;padding:0;font-size:15px}
+th,td{padding-inline:3px}
 .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;font-size:12px}
 .acc-ok{color:var(--ok);font-weight:600}.acc-mid{color:var(--warn);font-weight:600}.acc-bad{color:var(--bad);font-weight:600}
 #diag{display:none;background:#fff1ec;border:1.5px solid var(--acc);border-radius:12px;padding:12px;margin:0 0 12px;font-size:15px}#diagt{display:block;font-size:16px;margin-bottom:4px}#diag ol{margin:6px 0 10px;padding-left:20px}#diag button{background:var(--acc);border-color:var(--acc);color:#fff;width:100%}
+.tape{width:74px;font:16px Inter,sans-serif;min-height:42px;border:1.5px solid var(--line);border-radius:10px;padding:0 8px;background:#fff;color:var(--ink)}
+.tape:focus{outline:3px solid var(--acc);outline-offset:1px}
+.badge{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;margin-top:6px}
+.b-ok{background:#d9f2e3;color:#145c33}.b-mid{background:#fff0c9;color:#7a5400}.b-bad{background:#fbdcdc;color:#8a1f1f}
+#diags{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:8px 0}
+#diags label{font-size:14px;display:flex;align-items:center;gap:8px;font-weight:600}
+.box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0;font-size:14px}
+.box h2{font-size:17px;margin:0 0 6px}
+.sm{font-size:12px;color:var(--mut)}
 details{margin-top:12px;font-size:14px;color:var(--mut)}
 summary{cursor:pointer;font-weight:600;color:var(--ink);padding:6px 0}
 .pin{width:28px;height:28px;border-radius:50%;background:var(--acc);border:3px solid #fff;color:#fff;font:700 12px Inter,sans-serif;display:grid;place-items:center;box-shadow:0 2px 6px #0007}
@@ -81,19 +91,31 @@ select{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1.5p
   </div>
 
   <div class="res">
-    <div><div class="lab">Área</div><div class="big" id="area">0 <small>m²</small></div></div>
+    <div><div class="lab" id="arealab">Área según GPS (aproximada)</div><div class="big" id="area">0 <small>m²</small></div><div id="badge"></div></div>
     <div><div class="lab">Perímetro</div><div class="mid" id="per">0 m</div></div>
   </div>
   <div class="units" id="units"></div>
   <div class="lab" id="err"></div>
+  <div class="lab" id="gpsarea"></div>
 
   <div class="loc" id="loc">La ubicación del terreno aparece aquí cuando marques el primer punto.</div>
 
   <h2 style="font-size:17px;margin:14px 0 0">Puntos y lados</h2>
   <table>
-    <thead><tr><th>#</th><th>Latitud, longitud</th><th>Precisión</th><th>Lado al sig.</th><th></th></tr></thead>
+    <thead><tr><th>#</th><th>Coordenadas</th><th>Lado</th><th>GPS</th><th>Cinta (m)</th><th></th></tr></thead>
     <tbody id="pts"></tbody>
   </table>
+
+  <div class="box">
+    <h2>Medidas con cinta métrica (para área exacta)</h2>
+    <div>El GPS del teléfono tiene un error de 3–5 m por punto, así que solo sirve para ubicar el terreno y su forma. Para el área exacta:</div>
+    <ol style="margin:6px 0;padding-left:20px">
+      <li>Escribe en la columna <b>Cinta (m)</b> de la tabla lo que mide cada lado con la cinta.</li>
+      <li>Mide las <b>diagonales</b> desde la esquina 1 hasta las esquinas que no son vecinas y escríbelas abajo. Un terreno de 4 lados necesita solo 1 diagonal (de la esquina 1 a la 3).</li>
+    </ol>
+    <div id="diags"></div>
+    <div id="tapemsg"></div>
+  </div>
 
   <div class="row" style="margin-top:8px">
     <button class="sec" id="share">Compartir</button>
@@ -103,7 +125,7 @@ select{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1.5p
   <div class="row" style="margin-top:8px">
     <button class="sec" id="newlot">Nuevo terreno</button>
     <label class="lab" for="secs" style="flex:1 1 auto;text-align:right">Tiempo por punto</label>
-    <select id="secs"><option value="5">5 s</option><option value="10" selected>10 s</option><option value="20">20 s</option><option value="30">30 s</option></select>
+    <select id="secs"><option value="10">10 s</option><option value="20" selected>20 s</option><option value="30">30 s</option><option value="60">60 s</option></select>
   </div>
 
   <details>
@@ -114,7 +136,9 @@ select{font:16px Inter,sans-serif;min-height:46px;border-radius:12px;border:1.5p
       <li>En cada esquina quédate quieto con el teléfono a la altura del pecho hasta que termine la barra. Con 20–30 s por punto el resultado es más estable.</li>
       <li>Marca las esquinas en orden, caminando alrededor del terreno, sin saltar de un lado a otro.</li>
       <li>Puedes arrastrar cualquier punto en el mapa satelital para corregirlo si ves que quedó desviado de una cerca o muro.</li>
-      <li>El GPS de un teléfono tiene un error típico de 3–5 m por punto. Sirve para saber cuánto mide aproximadamente y verificar lo que te dicen, pero para la escritura o el título usa a un agrimensor con equipo profesional.</li>
+      <li>El GPS de un teléfono tiene un error típico de 3–5 m por punto: no sirve para medir lados cortos. Para el área exacta usa la cinta métrica (lados y diagonales) en la sección de arriba.</li>
+      <li>Tensa bien la cinta, en línea recta y a ras del suelo, de esquina a esquina (de mojón a mojón). Si el lado es más largo que la cinta, márcalo por tramos y súmalos.</li>
+      <li>Para la escritura o el título, el plano oficial lo hace un agrimensor; esta app te sirve para comprobar que las medidas que te dan son reales.</li>
     </ul>
   </details>
 </section>
@@ -130,6 +154,7 @@ let pts=[];            // {lat,lng,acc,n,t}
 let place='';          // dirección aproximada
 let last=null;         // última lectura GPS
 let tapMode=false, busy=false;
+let dg={};          // diagonales con cinta: dg[k] = distancia del punto 1 al punto k+1 (m)
 
 /* ---------- mapa ---------- */
 const map=L.map('map',{zoomControl:true}).setView([18.48,-69.93],5);
@@ -143,13 +168,52 @@ const meIcon=L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,
 let me=null, meCircle=null, centered=false;
 
 /* ---------- geometría ---------- */
-// Proyección local (tangente) usando radios del elipsoide WGS84: muy exacta para terrenos de hasta varios km.
-function project(list){
-  const a=6378137, e2=0.00669437999014;
+// Proyección local (tangente) con radios del elipsoide WGS84: muy exacta para terrenos de hasta varios km.
+function frame(list){
+  const a=6378137, e2=0.00669437999014, k=Math.PI/180;
   const lat0=list.reduce((s,p)=>s+p.lat,0)/list.length, lng0=list.reduce((s,p)=>s+p.lng,0)/list.length;
-  const φ=lat0*Math.PI/180, s=Math.sin(φ);
-  const M=a*(1-e2)/Math.pow(1-e2*s*s,1.5), N=a/Math.sqrt(1-e2*s*s);
-  return list.map(p=>({x:(p.lng-lng0)*Math.PI/180*N*Math.cos(φ), y:(p.lat-lat0)*Math.PI/180*M}));
+  const φ=lat0*k, s=Math.sin(φ);
+  const M=a*(1-e2)/Math.pow(1-e2*s*s,1.5), N=a/Math.sqrt(1-e2*s*s)*Math.cos(φ);
+  return {fw:p=>({x:(p.lng-lng0)*k*N, y:(p.lat-lat0)*k*M}), inv:(x,y)=>({lat:lat0+y/(k*M), lng:lng0+x/(k*N)})};
+}
+function project(list){const F=frame(list);return list.map(F.fw)}
+const num=v=>{if(v==null)return null;const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&&x>0?x:null};
+
+/* Área con cinta métrica: el terreno se divide en triángulos desde la esquina 1
+   (1-2-3, 1-3-4, …). Con todos los lados y las diagonales 1→k medidos, la forma queda
+   determinada y el área es exacta (tan exacta como la cinta). El GPS solo decide hacia qué
+   lado se abre cada triángulo. Si falta una diagonal, se usa el ángulo del GPS en esa esquina. */
+function solveTape(){
+  const n=pts.length; if(n<3) return null;
+  const F=frame(pts), q=pts.map(F.fw);
+  const gd=(a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
+  const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  let used=0, missing=0; const miss=[];
+  const sides=pts.map((p,i)=>{const t=num(p.tape);if(t!=null){used++;return t}missing++;miss.push(`lado ${i+1}→${(i+1)%n+1}`);return gd(q[i],q[(i+1)%n])});
+  const dgs={};
+  for(let k=2;k<=n-2;k++){const d=num(dg[k]);if(d!=null){used++;dgs[k]=d}else{missing++;miss.push(`diagonal 1→${k+1}`)}}
+  if(!used) return null;
+  const P=[{x:0,y:0}], b0=Math.atan2(q[1].y-q[0].y,q[1].x-q[0].x);
+  P[1]={x:sides[0]*Math.cos(b0),y:sides[0]*Math.sin(b0)};
+  let D=sides[0];
+  for(let k=1;k<=n-2;k++){
+    const s=sides[k];
+    let Dn=k+1===n-1?sides[n-1]:dgs[k+1];
+    if(Dn==null){ // sin diagonal: ángulo en la esquina k según el GPS
+      const u={x:q[0].x-q[k].x,y:q[0].y-q[k].y},v={x:q[k+1].x-q[k].x,y:q[k+1].y-q[k].y};
+      const c=(u.x*v.x+u.y*v.y)/((Math.hypot(u.x,u.y)*Math.hypot(v.x,v.y))||1);
+      Dn=Math.sqrt(Math.max(0,D*D+s*s-2*D*s*c));
+    }
+    const tri=`1-${k+1}-${k+2}`, tol=Math.max(.02,.003*(D+s+Dn));
+    if(D<=0||Dn+s<D-tol||D+s<Dn-tol||D+Dn<s-tol) return {error:`Las medidas del triángulo ${tri} no cierran (${f(D,2)} m, ${f(s,2)} m y ${f(Dn,2)} m no pueden formar un triángulo). Revisa esas medidas.`};
+    const x=(Dn*Dn-s*s+D*D)/(2*D), h=Math.sqrt(Math.max(0,Dn*Dn-x*x));
+    const B=P[k], ex={x:B.x/D,y:B.y/D}, sg=cross(q[0],q[k],q[k+1])>=0?1:-1;
+    P[k+1]={x:ex.x*x-ex.y*h*sg, y:ex.y*x+ex.x*h*sg};
+    D=Dn;
+  }
+  let A=0; for(let i=0;i<n;i++){const j=(i+1)%n;A+=P[i].x*P[j].y-P[j].x*P[i].y}
+  return {area:Math.abs(A)/2, per:sides.reduce((s,x)=>s+x,0), sides, used, missing, miss, total:2*n-3,
+          ll:P.map(p=>F.inv(p.x+q[0].x,p.y+q[0].y))};
 }
 function calc(){
   const n=pts.length, r={area:0,per:0,sides:[],err:0};
@@ -176,31 +240,57 @@ const accCls=a=>a<=5?'acc-ok':a<=10?'acc-mid':'acc-bad';
 function dms(v,pos,neg){const h=v>=0?pos:neg;v=Math.abs(v);const d=Math.floor(v),m=Math.floor((v-d)*60),s=((v-d)*60-m)*60;return `${d}°${m}'${s.toFixed(2)}" ${h}`}
 
 /* ---------- dibujar ---------- */
+const tapePoly=L.polygon([],{color:'#3ddc84',weight:3,dashArray:'6 6',fill:false,interactive:false}).addTo(map);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function render(){
-  const r=calc();
-  poly.setLatLngs(pts.map(p=>[p.lat,p.lng]));
-  markerLayer.clearLayers(); labelLayer.clearLayers();
+  markerLayer.clearLayers();
   pts.forEach((p,i)=>{
     const m=L.marker([p.lat,p.lng],{draggable:true,icon:L.divIcon({className:'',html:`<div class="pin">${i+1}</div>`,iconSize:[28,28],iconAnchor:[14,14]})});
     m.on('dragend',e=>{const ll=e.target.getLatLng();p.lat=ll.lat;p.lng=ll.lng;p.moved=true;save();render()});
     markerLayer.addLayer(m);
   });
   const n=pts.length;
+  $('pts').innerHTML=pts.map((p,i)=>{
+    const j=(i+1)%n, side=n>=2&&!(n===2&&i===1);
+    return `<tr><td><span class="n">${i+1}</span></td><td>${p.lat.toFixed(7)}, ${p.lng.toFixed(7)}<div class="sm"><span class="${accCls(p.acc)}">${p.acc?'±'+f(p.acc,1)+' m':'manual'}</span>${p.moved?' · ajustado':''}</div></td>`+
+      `<td>${side?`${i+1}→${j+1}`:''}</td><td id="g${i}"></td>`+
+      `<td>${side?`<input class="tape" id="t${i}" data-t="${i}" inputmode="decimal" autocomplete="off" placeholder="m" value="${esc(p.tape)}" aria-label="Lado ${i+1} a ${j+1} medido con cinta, en metros">`:''}</td>`+
+      `<td><button data-del="${i}" aria-label="Borrar punto ${i+1}" title="Borrar punto">✕</button></td></tr>`}).join('');
+  const ds=[];for(let k=2;k<=n-2;k++)ds.push(`<label for="d${k}">1 → ${k+1}<input class="tape" id="d${k}" data-d="${k}" inputmode="decimal" autocomplete="off" placeholder="m" value="${esc(dg[k])}"></label>`);
+  $('diags').innerHTML=n<3?'<span class="sm">Marca al menos 3 esquinas para medir con cinta.</span>':ds.length?ds.join(''):'<span class="sm">Un terreno de 3 lados no necesita diagonales: basta con los 3 lados.</span>';
+  renderResults(); renderLoc();
+}
+function renderResults(){
+  const r=calc(), t=solveTape(), n=pts.length;
+  poly.setLatLngs(pts.map(p=>[p.lat,p.lng]));
+  const ok=t&&!t.error;
+  tapePoly.setLatLngs(ok?t.ll.map(p=>[p.lat,p.lng]):[]);
+  labelLayer.clearLayers();
   r.sides.forEach((d,i)=>{
-    const a=pts[i],b=pts[(i+1)%n];
-    labelLayer.addLayer(L.marker([(a.lat+b.lat)/2,(a.lng+b.lng)/2],{interactive:false,icon:L.divIcon({className:'',html:`<span class="seg">${f(d,1)} m</span>`,iconSize:null,iconAnchor:[24,10]})}));
+    const a=pts[i],b=pts[(i+1)%n], tv=num(pts[i].tape);
+    $('g'+i)&&($('g'+i).textContent=f(d,2)+' m');
+    labelLayer.addLayer(L.marker([(a.lat+b.lat)/2,(a.lng+b.lng)/2],{interactive:false,icon:L.divIcon({className:'',html:`<span class="seg">${tv!=null?f(tv,2)+' m ✓':'≈'+f(d,1)+' m'}</span>`,iconSize:null,iconAnchor:[24,10]})}));
   });
-  $('area').innerHTML=`${f(r.area,1)} <small>m²</small>`;
-  $('per').textContent=`${f(r.per,1)} m`;
+  const A=ok?t.area:r.area, Pm=ok?t.per:r.per;
+  $('area').innerHTML=`${f(A,2)} <small>m²</small>`;
+  $('per').textContent=`${f(Pm,2)} m`;
+  $('arealab').textContent=ok?'Área con cinta métrica':'Área según GPS (aproximada)';
   $('units').innerHTML=n>=3?[
-    ['Hectáreas',f(r.area/10000,4)],
-    ['Tareas (628.86 m²)',f(r.area/628.86,2)],
-    ['Varas² (0.6987 m²)',f(r.area/0.69873,1)],
-    ['Pies²',f(r.area*10.7639,0)]
+    ['Hectáreas',f(A/10000,4)],
+    ['Tareas (628.86 m²)',f(A/628.86,3)],
+    ['Varas² (0.6987 m²)',f(A/0.69873,1)],
+    ['Pies²',f(A*10.7639,0)]
   ].map(([k,v])=>`<span>${k}: <b>${v}</b></span>`).join(''):'<span>Marca al menos 3 puntos para calcular el área.</span>';
-  $('err').textContent=n>=3?`Margen aproximado por el GPS: ± ${f(r.err,0)} m² (${f(r.area?r.err/r.area*100:0,0)} %)`:'';
-  $('pts').innerHTML=pts.map((p,i)=>`<tr><td><span class="n">${i+1}</span></td><td>${p.lat.toFixed(7)}, ${p.lng.toFixed(7)}${p.moved?' <span class="lab">(ajustado)</span>':''}</td><td class="${accCls(p.acc)}">${p.acc?'±'+f(p.acc,1)+' m':'—'}</td><td>${r.sides[i]!=null?f(r.sides[i],2)+' m':''}</td><td><button data-del="${i}" aria-label="Borrar punto ${i+1}">Borrar</button></td></tr>`).join('');
-  renderLoc();
+  let badge='',msg='';
+  if(n>=3){
+    if(!t) badge='<span class="badge b-bad">Aproximada: escribe las medidas de la cinta</span>';
+    else if(t.error){badge='<span class="badge b-bad">Revisa las medidas</span>';msg=`<div class="badge b-bad" style="display:block;border-radius:10px">${esc(t.error)}</div>`}
+    else if(!t.missing){badge='<span class="badge b-ok">Exacta: todas las medidas con cinta</span>';msg='<div class="badge b-ok" style="display:block;border-radius:10px">Listo: el área sale solo de la cinta. La línea verde punteada del mapa es la forma real según tus medidas.</div>'}
+    else{badge=`<span class="badge b-mid">Casi exacta: faltan ${t.missing} de ${t.total} medidas</span>`;msg=`<div class="badge b-mid" style="display:block;border-radius:10px">Falta medir con cinta: ${esc(t.miss.join(', '))}. Mientras tanto se usa el GPS para esas partes.</div>`}
+  }
+  $('badge').innerHTML=badge; $('tapemsg').innerHTML=msg;
+  $('err').textContent=n>=3&&!ok?`Margen aproximado por el GPS: ± ${f(r.err,0)} m² (${f(r.area?r.err/r.area*100:0,0)} %)`:'';
+  $('gpsarea').textContent=n>=3&&ok?`Según el GPS solo: ${f(r.area,1)} m² (± ${f(r.err,0)} m²)`:'';
 }
 function centroid(){const n=pts.length;return {lat:pts.reduce((s,p)=>s+p.lat,0)/n,lng:pts.reduce((s,p)=>s+p.lng,0)/n}}
 function renderLoc(){
@@ -226,8 +316,8 @@ async function lookup(){
 }
 
 /* ---------- guardar ---------- */
-function save(){try{localStorage.setItem(KEY,JSON.stringify({pts,place}))}catch(e){}}
-try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){pts=d.pts||[];place=d.place||''}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({pts,place,dg}))}catch(e){}}
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){pts=d.pts||[];place=d.place||'';dg=d.dg||{}}}catch(e){}
 
 /* ---------- GPS ---------- */
 function setGps(acc){
@@ -296,29 +386,36 @@ function markHere(){
     const use=reads.filter(r=>r.acc<=Math.max(best*1.5,best+2));
     let W=0,la=0,lo=0; use.forEach(r=>{const w=1/(r.acc*r.acc);W+=w;la+=r.lat*w;lo+=r.lng*w});
     const p={lat:la/W,lng:lo/W,acc:use.reduce((s,r)=>s+r.acc,0)/use.length,n:use.length,t:Date.now()};
-    pts.push(p); save(); render(); clearTimeout(geoT); geoT=setTimeout(lookup,800);
+    addPoint(p); clearTimeout(geoT); geoT=setTimeout(lookup,800);
     if(navigator.vibrate) navigator.vibrate(120);
     $('msg').textContent=`Punto ${pts.length} marcado con ${use.length} lecturas (±${f(p.acc,1)} m).`+(p.acc>10?' La precisión es baja: considera repetirlo.':' Camina al siguiente.');
+    const sd=calc().sides[pts.length-2]; if(pts.length>=2&&sd<3*p.acc) $('msg').textContent+=` Este lado es corto comparado con el error del GPS: su medida exacta tómala con la cinta.`;
   },250);
 }
 
+function addPoint(p){
+  // el lado de cierre del último punto (último → 1) deja de existir
+  if(pts.length) pts[pts.length-1].tape=null;
+  pts.push(p); save(); render(); clearTimeout(geoT); geoT=setTimeout(lookup,800);
+}
 /* ---------- diálogo ---------- */
 function ask(text,fn){$('dlgt').textContent=text;$('dlg').style.display='flex';$('dlgyes').onclick=()=>{$('dlg').style.display='none';fn()};$('dlgno').onclick=()=>{$('dlg').style.display='none'}}
 
 /* ---------- exportar ---------- */
 function summary(){
-  const r=calc(), c=pts.length?centroid():null;
+  const r=calc(), c=pts.length?centroid():null, t=solveTape(), ok=t&&!t.error, A=ok?t.area:r.area;
   return [
     'MEDICIÓN DE TERRENO',
     `Fecha: ${new Date().toLocaleString('es')}`,
-    `Área: ${f(r.area,1)} m² (${f(r.area/10000,4)} ha · ${f(r.area/628.86,2)} tareas · ${f(r.area/0.69873,1)} varas²)`,
-    `Perímetro: ${f(r.per,1)} m`,
-    r.err?`Margen aprox. GPS: ± ${f(r.err,0)} m²`:'',
+    `Área${ok?(t.missing?` con cinta (faltan ${t.missing} medidas)`:' con cinta (exacta)'):' según GPS (aproximada)'}: ${f(A,2)} m² (${f(A/10000,4)} ha · ${f(A/628.86,3)} tareas · ${f(A/0.69873,1)} varas²)`,
+    `Perímetro: ${f(ok?t.per:r.per,2)} m`,
+    ok?`Área según GPS solo: ${f(r.area,1)} m²`:(r.err?`Margen aprox. GPS: ± ${f(r.err,0)} m²`:''),
+    ...Object.keys(dg).filter(k=>num(dg[k])!=null&&+k<pts.length-1).map(k=>`Diagonal con cinta 1→${+k+1}: ${f(num(dg[k]),2)} m`),
     c?`Centro: ${c.lat.toFixed(6)}, ${c.lng.toFixed(6)}`:'',
     place?`Lugar: ${place}`:'',
     c?`Mapa: https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`:'',
     '','Vértices (lat, lng, precisión, lado al siguiente):',
-    ...pts.map((p,i)=>`${i+1}. ${p.lat.toFixed(7)}, ${p.lng.toFixed(7)}  ±${f(p.acc||0,1)} m  ${r.sides[i]!=null?'→ '+f(r.sides[i],2)+' m':''}`)
+    ...pts.map((p,i)=>`${i+1}. ${p.lat.toFixed(7)}, ${p.lng.toFixed(7)}  ±${f(p.acc||0,1)} m  ${r.sides[i]!=null?'→ GPS '+f(r.sides[i],2)+' m':''}${num(p.tape)!=null?' · cinta '+f(num(p.tape),2)+' m':''}`)
   ].filter(x=>x!=='').join('\n');
 }
 function kml(){
@@ -329,13 +426,21 @@ function kml(){
 }
 
 /* ---------- eventos ---------- */
+$('panel').addEventListener('input',e=>{const el=e.target;
+  if(el.dataset.t!=null) pts[+el.dataset.t].tape=el.value.trim()||null;
+  else if(el.dataset.d!=null){const k=+el.dataset.d;if(el.value.trim())dg[k]=el.value.trim();else delete dg[k]}
+  else return;
+  save(); renderResults();
+});
 $('mark').onclick=markHere;
-$('undo').onclick=()=>{if(!pts.length)return;pts.pop();save();render();$('msg').textContent='Último punto borrado.'};
+$('undo').onclick=()=>{if(!pts.length)return;pts.pop();const n=pts.length;
+  if(n){pts[n-1].tape=dg[n-1]??null;delete dg[n-1]} // la diagonal 1→último pasa a ser el lado de cierre
+  save();render();$('msg').textContent='Último punto borrado.'};
 $('tap').onclick=()=>{tapMode=!tapMode;$('tap').classList.toggle('on',tapMode);$('msg').textContent=tapMode?'Toca el mapa satelital para poner puntos (útil para estimar desde casa).':'Modo de tocar el mapa apagado.'};
-map.on('click',e=>{if(!tapMode)return;pts.push({lat:e.latlng.lat,lng:e.latlng.lng,acc:0,n:0,t:Date.now(),manual:true});save();render();clearTimeout(geoT);geoT=setTimeout(lookup,800)});
+map.on('click',e=>{if(!tapMode)return;addPoint({lat:e.latlng.lat,lng:e.latlng.lng,acc:0,n:0,t:Date.now(),manual:true})});
 $('fit').onclick=()=>{if(pts.length)map.fitBounds(L.latLngBounds(pts.map(p=>[p.lat,p.lng])).pad(.3));else if(last)map.setView([last.lat,last.lng],19)};
-$('pts').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;ask(`¿Borrar el punto ${i+1}?`,()=>{pts.splice(i,1);save();render()})};
-$('newlot').onclick=()=>ask('¿Empezar un terreno nuevo? Se borrarán todos los puntos actuales.',()=>{pts=[];place='';save();render();$('msg').textContent='Listo. Párate en la primera esquina.'});
+$('pts').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=+b.dataset.del;ask(`¿Borrar el punto ${i+1}? Se borrarán las medidas de cinta de los lados que lo tocan y las diagonales.`,()=>{if(i>0)pts[i-1].tape=null;else if(pts.length)pts[pts.length-1].tape=null;pts.splice(i,1);dg={};save();render()})};
+$('newlot').onclick=()=>ask('¿Empezar un terreno nuevo? Se borrarán todos los puntos actuales.',()=>{pts=[];place='';dg={};save();render();$('msg').textContent='Listo. Párate en la primera esquina.'});
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());$('msg').textContent='Datos copiados. Pégalos en WhatsApp, notas o correo.'}catch(e){$('msg').textContent='No se pudo copiar.'}};
 $('share').onclick=async()=>{const t=summary();if(navigator.share){try{await navigator.share({title:'Medición de terreno',text:t})}catch(e){}}else{try{await navigator.clipboard.writeText(t);$('msg').textContent='Tu navegador no permite compartir; copié los datos.'}catch(e){}}};
 $('kml').onclick=()=>{if(pts.length<3){$('msg').textContent='Necesitas al menos 3 puntos.';return}const b=new Blob([kml()],{type:'application/vnd.google-earth.kml+xml'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='terreno.kml';document.body.appendChild(a);a.click();a.remove();$('msg').textContent='KML descargado: ábrelo en Google Earth.'};
